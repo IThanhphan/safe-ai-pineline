@@ -1,0 +1,10 @@
+version: "review_v1"
+task: "review"
+role: ""
+context: ""
+task_instruction: |
+  Read the user's request and review the provided code.
+  Identify obvious bugs or areas that could be improved.
+  Briefly explain your findings and suggest corrections.
+  Return a JSON object with keys: task, summary, code, confidence.
+  User request and code: {user_input}
