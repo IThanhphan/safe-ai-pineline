@@ -1,14 +1,25 @@
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 REPORTS_DIR = BASE_DIR / "reports"
 
 
-def ensure_reports_dir():
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+def create_run_report_dir(mode: str) -> Path:
+    """Tạo thư mục báo cáo riêng cho mỗi lần chạy: DDMMYYYY_HHMMSS_<MODE>."""
+    timestamp = datetime.now().strftime("%d%m%Y_%H%M%S")
+    safe_mode = mode.strip().upper().replace(" ", "_").replace("-", "_")
+    run_dir = REPORTS_DIR / f"{timestamp}_{safe_mode}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    return run_dir
+
+
+def _resolve_dir(output_dir: Optional[Path]) -> Path:
+    target = output_dir or REPORTS_DIR
+    target.mkdir(parents=True, exist_ok=True)
+    return target
 
 
 def _format_table(headers: List[str], rows: List[List[Any]]) -> List[str]:
@@ -22,14 +33,15 @@ def _format_table(headers: List[str], rows: List[List[Any]]) -> List[str]:
     return [fmt(headers), sep, *(fmt(r) for r in str_rows)]
 
 
-def save_audit_log(records: List[Dict[str, Any]]):
-    ensure_reports_dir()
-    path = REPORTS_DIR / "audit_log.json"
-    path.write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
+def save_audit_log(records: List[Dict[str, Any]], output_dir: Optional[Path] = None):
+    target = _resolve_dir(output_dir)
+    (target / "audit_log.json").write_text(
+        json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
 
-def generate_redaction_report(results: List[Dict[str, Any]]):
-    ensure_reports_dir()
+def generate_redaction_report(results: List[Dict[str, Any]], output_dir: Optional[Path] = None):
+    target = _resolve_dir(output_dir)
     headers = ["Sample", "Task", "Expected", "Actual", "Pipeline Action", "Redactions / Reason"]
     rows = []
     for r in results:
@@ -43,11 +55,11 @@ def generate_redaction_report(results: List[Dict[str, Any]]):
         "",
         *_format_table(headers, rows),
     ]
-    (REPORTS_DIR / "redaction_report.md").write_text("\n".join(lines), encoding="utf-8")
+    (target / "redaction_report.md").write_text("\n".join(lines), encoding="utf-8")
 
 
-def generate_model_comparison_report(runs: List[Dict[str, Any]]):
-    ensure_reports_dir()
+def generate_model_comparison_report(runs: List[Dict[str, Any]], output_dir: Optional[Path] = None):
+    target = _resolve_dir(output_dir)
     headers = ["Scenario", "Prompt Version", "Model", "Latency (ms)", "Tokens", "JSON Valid", "Retries", "QA Passed", "Decision"]
     rows = [
         [
@@ -69,11 +81,11 @@ def generate_model_comparison_report(runs: List[Dict[str, Any]]):
         "",
         *_format_table(headers, rows),
     ]
-    (REPORTS_DIR / "model_comparison.md").write_text("\n".join(lines), encoding="utf-8")
+    (target / "model_comparison.md").write_text("\n".join(lines), encoding="utf-8")
 
 
-def generate_json_validation_report(cases: List[Dict[str, Any]]):
-    ensure_reports_dir()
+def generate_json_validation_report(cases: List[Dict[str, Any]], output_dir: Optional[Path] = None):
+    target = _resolve_dir(output_dir)
     headers = ["Test Case", "Expected Error", "Detected Error", "Passed", "Details"]
     rows = [
         [
@@ -91,11 +103,11 @@ def generate_json_validation_report(cases: List[Dict[str, Any]]):
         "",
         *_format_table(headers, rows),
     ]
-    (REPORTS_DIR / "json_validation_report.md").write_text("\n".join(lines), encoding="utf-8")
+    (target / "json_validation_report.md").write_text("\n".join(lines), encoding="utf-8")
 
 
-def generate_qa_audit_report(runs: List[Dict[str, Any]]):
-    ensure_reports_dir()
+def generate_qa_audit_report(runs: List[Dict[str, Any]], output_dir: Optional[Path] = None):
+    target = _resolve_dir(output_dir)
     qa_headers = ["Run ID", "Scenario", "Model", "Prompt", "Syntax", "Logic Tests", "Decision"]
     qa_rows = [
         [
@@ -110,10 +122,18 @@ def generate_qa_audit_report(runs: List[Dict[str, Any]]):
         for idx, r in enumerate(runs, 1)
     ]
 
+    # Tự động lấy danh sách các model đã chạy thực tế (không hardcode)
+    models = sorted({
+        r["model"]
+        for r in runs
+        if r.get("model") and r["model"] != "NONE (Blocked)"
+    })
+    model_names = ", ".join(models) if models else "No model executed"
+
     attr_headers = ["Tool / Model", "Purpose", "Human Written / Reviewed Parts"]
     attr_rows = [
         [
-            "Gemini 2.5 Flash & Groq (`openai/gpt-oss-120b`)",
+            model_names,
             "Generate/Debug/Review Discount logic via Pipeline",
             "Team designed guard/redact rules, versioned prompts, pure-Python JSON schema validator, Discount Test Oracle, CLI & peer-reviewed all PRs",
         ]
@@ -129,4 +149,4 @@ def generate_qa_audit_report(runs: List[Dict[str, Any]]):
         "## 2. AI Attribution",
         *_format_table(attr_headers, attr_rows),
     ]
-    (REPORTS_DIR / "qa_audit_report.md").write_text("\n".join(lines), encoding="utf-8")
+    (target / "qa_audit_report.md").write_text("\n".join(lines), encoding="utf-8")

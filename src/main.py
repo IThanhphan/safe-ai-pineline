@@ -11,6 +11,7 @@ from src.runner.model_runner import run_model_with_retry
 from src.validator.json_validator import validate_json
 from src.qa.discount_qa import evaluate_generated_code
 from src.audit.reporter import (
+    create_run_report_dir,
     save_audit_log,
     generate_redaction_report,
     generate_model_comparison_report,
@@ -97,23 +98,20 @@ def run_single_pipeline(
 
 
 def run_all_benchmarks():
+    run_dir = create_run_report_dir("RUN_ALL")
     samples = json.loads(SAMPLES_PATH.read_text(encoding="utf-8"))
 
-    # 1. Chạy đủ 10 samples S4 cho Redaction Report
+    # 1. Redaction Report (10 samples S4)
     redaction_results = []
     for s in samples:
         g = run_safety_check(s["text"])
         redaction_results.append({
-            "id": s["id"],
-            "task": s["task"],
-            "expected": s["expected"],
-            "actual": g.status,
-            "redactions": g.redactions,
-            "reason": g.reason or "",
+            "id": s["id"], "task": s["task"], "expected": s["expected"],
+            "actual": g.status, "redactions": g.redactions, "reason": g.reason or "",
         })
-    generate_redaction_report(redaction_results)
+    generate_redaction_report(redaction_results, output_dir=run_dir)
 
-    # 2. Chạy kiểm chứng đủ 4 lỗi JSON cho JSON Validation Report
+    # 2. JSON Validation Report (4 lỗi)
     json_probes = [
         ("Syntax Error", "{broken_json", "syntax"),
         ("Missing Field", json.dumps({"task": "generate", "summary": "Thiếu code và confidence"}), "missing_field"),
@@ -124,40 +122,42 @@ def run_all_benchmarks():
     for name, raw, exp in json_probes:
         v = validate_json(raw)
         json_cases.append({
-            "name": name,
-            "expected": exp,
-            "detected": v.error_type,
-            "passed": (not v.is_valid and v.error_type == exp),
-            "message": v.error_message,
+            "name": name, "expected": exp, "detected": v.error_type,
+            "passed": (not v.is_valid and v.error_type == exp), "message": v.error_message,
         })
-    generate_json_validation_report(json_cases)
+    generate_json_validation_report(json_cases, output_dir=run_dir)
 
-    # 3. Chạy End-to-End: Before/After (v1 vs v2) + 3 Scenarios (safe, redacted, blocked) với 2 models
+    # 3. End-to-End (đủ generate v1/v2, debug redacted, review, blocked)
     all_runs = []
     all_runs += run_single_pipeline("safe_before_v1", "generate", samples[0]["text"], version="v1")
     all_runs += run_single_pipeline("safe_after_v2", "generate", samples[0]["text"], version="v2")
     all_runs += run_single_pipeline("redacted_s05", "debug", samples[4]["text"], version="v2")
+    all_runs += run_single_pipeline("review_s03", "review", samples[2]["text"], version="v2")
     all_runs += run_single_pipeline("blocked_s09", "generate", samples[8]["text"], version="v2")
 
-    generate_model_comparison_report(all_runs)
-    generate_qa_audit_report(all_runs)
-    save_audit_log(all_runs)
+    generate_model_comparison_report(all_runs, output_dir=run_dir)
+    generate_qa_audit_report(all_runs, output_dir=run_dir)
+    save_audit_log(all_runs, output_dir=run_dir)
 
-    # In bảng tóm tắt ra CLI
-    table = Table(title="Pipeline Benchmark Summary (Auto-generated to reports/)")
+    table = Table(title=f"Pipeline Benchmark Summary ({run_dir.name})")
     for col in ["Scenario", "Prompt", "Model", "JSON", "QA", "Decision"]:
         table.add_column(col)
     for r in all_runs:
         table.add_row(
-            r["scenario"],
-            r["prompt_version"],
-            r["model"],
+            r["scenario"], r["prompt_version"], r["model"],
             "OK" if r["json_valid"] else "FAIL",
-            f"{r['qa_passed']}/{r['qa_total']}",
-            r["decision"],
+            f"{r['qa_passed']}/{r['qa_total']}", r["decision"],
         )
     console.print(table)
-    console.print("[bold green]✔ Đã tự động xuất đủ 4 báo cáo + audit_log.json vào thư mục reports/[/bold green]")
+    console.print(f"[bold green]✔ Đã xuất đủ báo cáo vào: {run_dir}[/bold green]")
+
+
+def _save_single_run_reports(records, mode: str):
+    run_dir = create_run_report_dir(mode)
+    generate_model_comparison_report(records, output_dir=run_dir)
+    generate_qa_audit_report(records, output_dir=run_dir)
+    save_audit_log(records, output_dir=run_dir)
+    console.print(f"[bold green]✔ Đã lưu báo cáo lần chạy này tại: {run_dir}[/bold green]")
 
 
 def main():
@@ -173,13 +173,16 @@ def main():
     elif args.scenario:
         samples = json.loads(SAMPLES_PATH.read_text(encoding="utf-8"))
         pick = {"safe": samples[0], "redacted": samples[4], "blocked": samples[8]}[args.scenario]
-        run_single_pipeline(f"demo_{args.scenario}", pick["task"], pick["text"], version="v2")
+        records = run_single_pipeline(f"demo_{args.scenario}", pick["task"], pick["text"], version="v2")
+        _save_single_run_reports(records, mode=f"DEMO_{args.scenario}")
     elif args.task and args.input:
-        run_single_pipeline("custom_input", args.task, args.input, version="v2")
+        records = run_single_pipeline(f"custom_{args.task}", args.task, args.input, version="v2")
+        _save_single_run_reports(records, mode=args.task)
     else:
         task = input("Chọn task (generate / debug / review): ").strip() or "generate"
         user_text = input("Nhập yêu cầu coding của bạn: ").strip()
-        run_single_pipeline("interactive_input", task, user_text, version="v2")
+        records = run_single_pipeline(f"interactive_{task}", task, user_text, version="v2")
+        _save_single_run_reports(records, mode=task)
 
 
 if __name__ == "__main__":
