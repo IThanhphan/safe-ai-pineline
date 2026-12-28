@@ -1,0 +1,9 @@
+version: "generate_v1"
+task: "generate"
+role: ""
+context: ""
+task_instruction: |
+  Implement the requested functionality.
+  Keep the solution simple and readable.
+  Return a JSON object with keys: task, summary, code, confidence.
+  User request: {user_input}

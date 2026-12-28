@@ -1,0 +1,8 @@
+version: "debug_v1"
+task: "debug"
+role: ""
+context: ""
+task_instruction: |
+  Debug the user's request and fix `calculate_discount(order_value, is_holiday=False)`.
+  Return a JSON object with keys: task, summary, code, confidence.
+  User request: {user_input}
