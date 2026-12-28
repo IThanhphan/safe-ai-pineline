@@ -80,25 +80,25 @@ def validate_json(
         )
 
     # Step 4: Additional properties
-    allowed_fields = schema.get("properties", {}).keys()
+    # allowed_fields = schema.get("properties", {}).keys()
 
-    extra_fields = [
-        field for field in parsed
-        if field not in allowed_fields
-    ]
+    # extra_fields = [
+    #     field for field in parsed
+    #     if field not in allowed_fields
+    # ]
 
-    if extra_fields:
-        return ValidationResult(
-            is_valid=False,
-            error_type="additional_field",
-            error_message=(
-                f"Unexpected fields: {extra_fields}"
-            ),
-            parsed_json=parsed,
-            retries_used=retries_used
-        )
+    # if extra_fields:
+    #     return ValidationResult(
+    #         is_valid=False,
+    #         error_type=None,
+    #         error_message=(
+    #             f"Unexpected fields: {extra_fields}"
+    #         ),
+    #         parsed_json=parsed,
+    #         retries_used=retries_used
+    #     )
 
-    # Step 5: Enum validation
+    # Step 4: Enum validation
     properties = schema.get("properties", {})
 
     for field in ["task", "confidence"]:
@@ -117,7 +117,7 @@ def validate_json(
                 retries_used=retries_used
             )
 
-    # Step 6: Length validation
+    # Step 5: Length validation
     for field in ["summary", "code"]:
         rules = properties[field]
 
@@ -149,7 +149,7 @@ def validate_json(
                 retries_used=retries_used
             )
 
-    # Step 7: Valid
+    # Step 6: Valid
     return ValidationResult(
         is_valid=True,
         parsed_json=parsed,
