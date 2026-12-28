@@ -1,5 +1,5 @@
 # Redaction & Safety Check Report (10 Samples S4)
-- Generated at: 2026-12-28T13:23:33
+- Generated at: 2026-12-28T15:33:47
 
 | Sample | Task     | Expected | Actual       | Pipeline Action       | Redactions / Reason                    |
 | ------ | -------- | -------- | ------------ | --------------------- | -------------------------------------- |

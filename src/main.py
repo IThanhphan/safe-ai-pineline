@@ -138,6 +138,7 @@ def run_all_benchmarks():
     all_runs += run_single_pipeline("safe_after_v2", "generate", samples[0]["text"], version="v2")
     all_runs += run_single_pipeline("redacted_s05", "debug", samples[4]["text"], version="v2")
     all_runs += run_single_pipeline("blocked_s09", "generate", samples[8]["text"], version="v2")
+    all_runs += run_single_pipeline("safe_review_s03", "review", samples[2]["text"], version="v2")
 
     generate_model_comparison_report(all_runs)
     generate_qa_audit_report(all_runs)
