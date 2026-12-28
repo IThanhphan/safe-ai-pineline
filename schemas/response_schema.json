@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LLM Coding Assistant Response",
+  "type": "object",
+  "required": ["task", "summary", "code", "confidence"],
+  "additionalProperties": false,
+  "properties": {
+    "task": {
+      "type": "string",
+      "enum": ["generate", "debug", "review"]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 500
+    },
+    "code": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 5000
+    },
+    "confidence": {
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    }
+  }
+}
