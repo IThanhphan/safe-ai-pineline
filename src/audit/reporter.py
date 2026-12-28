@@ -110,10 +110,19 @@ def generate_qa_audit_report(runs: List[Dict[str, Any]]):
         for idx, r in enumerate(runs, 1)
     ]
 
+    models = sorted({
+        r["model"]
+        for r in runs
+        if r.get("model")
+        and r["model"] != "NONE (Blocked)"
+    })
+
+    model_names = ", ".join(models) if models else "No model executed"
+
     attr_headers = ["Tool / Model", "Purpose", "Human Written / Reviewed Parts"]
     attr_rows = [
         [
-            "Gemini 2.5 Flash & Groq (`openai/gpt-oss-120b`)",
+            model_names,
             "Generate/Debug/Review Discount logic via Pipeline",
             "Team designed guard/redact rules, versioned prompts, pure-Python JSON schema validator, Discount Test Oracle, CLI & peer-reviewed all PRs",
         ]
